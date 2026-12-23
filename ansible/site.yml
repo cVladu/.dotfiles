@@ -8,6 +8,8 @@
   vars:
     dotfiles_dir: "{{ playbook_dir | dirname }}"
     gh_version: "2.105.0"
+    go_version: "1.27.5"
+    go_root: "{{ ansible_env.HOME }}/.local/go"
     zsh_custom: "{{ ansible_env.HOME }}/.oh-my-zsh/custom"
   tasks:
     - name: Install packages

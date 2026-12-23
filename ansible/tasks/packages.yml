@@ -105,6 +105,69 @@
   when: item not in gh_ext.stdout
   ignore_errors: true
 
+# --- Go ---
+- name: Check installed go version
+  ansible.builtin.command: "{{ go_root }}/bin/go version"
+  register: go_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install go {{ go_version }}
+  # Skipped in --check: tempfile/unarchive can't be simulated
+  when:
+    - not ansible_check_mode
+    - ("go" ~ go_version ~ " ") not in (go_installed.stdout | default(''))
+  block:
+    - name: Create temp dir
+      ansible.builtin.tempfile:
+        state: directory
+      register: go_tmp
+
+    - name: Download go tarball (checksum verified)
+      ansible.builtin.get_url:
+        url: "https://dl.google.com/go/go{{ go_version }}.linux-amd64.tar.gz"
+        dest: "{{ go_tmp.path }}/go.tar.gz"
+        checksum: "sha256:https://dl.google.com/go/go{{ go_version }}.linux-amd64.tar.gz.sha256"
+        mode: "0644"
+
+    # Go must not be extracted over an older install: stale files break the toolchain
+    - name: Remove old go install
+      ansible.builtin.file:
+        path: "{{ go_root }}"
+        state: absent
+
+    - name: Extract go into {{ go_root | dirname }}
+      ansible.builtin.unarchive:
+        src: "{{ go_tmp.path }}/go.tar.gz"
+        dest: "{{ go_root | dirname }}"
+        remote_src: true
+  always:
+    - name: Remove temp dir
+      ansible.builtin.file:
+        path: "{{ go_tmp.path }}"
+        state: absent
+      when: go_tmp.path is defined
+
+# --- Go tools ---
+- name: Install go tools
+  ansible.builtin.command: "{{ go_root }}/bin/go install {{ item.pkg }}"
+  args:
+    creates: "{{ ansible_env.HOME }}/go/bin/{{ item.bin }}"
+  environment:
+    GOPATH: "{{ ansible_env.HOME }}/go"
+  loop:
+    - { pkg: "github.com/samuellawrentz/hmx@latest", bin: hmx }
+
+# --- Rust ---
+- name: Install rust + cargo via rustup
+  ansible.builtin.shell: >
+    set -o pipefail &&
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs
+    | sh -s -- -y --no-modify-path --profile default
+  args:
+    executable: /bin/bash
+    creates: "{{ ansible_env.HOME }}/.cargo/bin/rustup"
+
 # --- Shell ---
 - name: Install oh-my-zsh
   ansible.builtin.shell: >
