@@ -65,12 +65,11 @@ return {
           type = "bashdb",
           request = "launch",
           program = "${file}",
-          cwd = "${workspaceFolder",
+          cwd = "${workspaceFolder}",
           terminalKind="integrated",
         },
       }
-
-      require('dap.ext.vscode').load_launchjs()
+      -- .vscode/launch.json is read automatically on-demand (see :help dap-providers)
     end
   }
 }
